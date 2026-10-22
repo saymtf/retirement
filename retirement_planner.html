@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retirement Planner</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: clamp(12px, 2.5vw, 28px);
+    }
+
+    h1 {
+      font-size: clamp(1.15rem, 2.5vw, 1.6rem);
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 4px;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      font-size: clamp(0.75rem, 1.3vw, 0.875rem);
+      margin-bottom: clamp(16px, 2.5vw, 28px);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(220px, 26%) 1fr;
+      gap: clamp(12px, 1.8vw, 20px);
+      width: 100%;
+      align-items: start;
+    }
+
+    /* ── PANEL ── */
+    .panel {
+      background: #1e2130;
+      border: 1px solid #2d3250;
+      border-radius: clamp(8px, 1vw, 12px);
+      padding: clamp(14px, 1.8vw, 20px);
+      overflow-y: auto;
+      max-height: calc(100vh - 100px);
+    }
+
+    .panel-title {
+      font-size: clamp(0.62rem, 0.9vw, 0.7rem);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      margin-bottom: 16px;
+    }
+
+    .section-label {
+      font-size: clamp(0.62rem, 0.9vw, 0.7rem);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #4a6fa5;
+      margin: 18px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #2d3250;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-size: 0.63rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .tag-bridge { background: #6366f122; color: #a5b4fc; border: 1px solid #6366f155; }
+    .tag-ret    { background: #22d3ee22; color: #67e8f9; border: 1px solid #22d3ee55; }
+    .tag-lock   { background: #f8717122; color: #fca5a5; border: 1px solid #f8717155; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+
+    label {
+      font-size: clamp(0.7rem, 1.1vw, 0.8rem);
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    label span.val {
+      font-weight: 600;
+      font-size: clamp(0.7rem, 1.1vw, 0.82rem);
+      cursor: text;
+      border-radius: 4px;
+      padding: 1px 3px;
+      transition: background 0.15s;
+    }
+
+    label span.val:hover {
+      background: #2d325066;
+    }
+
+    /* Inline number input that appears on double-click */
+    .val-input {
+      width: 72px;
+      background: #0a0c12;
+      border: 1px solid #6366f1;
+      border-radius: 4px;
+      color: inherit;
+      font-size: inherit;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 1px 5px;
+      outline: none;
+      text-align: right;
+      -moz-appearance: textfield;
+    }
+    .val-input::-webkit-outer-spin-button,
+    .val-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .val-bridge { color: #a5b4fc; }
+    .val-ret    { color: #67e8f9; }
+    .val-neutral { color: #c7d2fe; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: #2d3250;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].bridge-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #6366f1;
+      cursor: pointer;
+      border: 2px solid #0f1117;
+      box-shadow: 0 0 0 2px #6366f133;
+      transition: box-shadow 0.15s;
+    }
+    input[type="range"].bridge-slider::-webkit-slider-thumb:hover {
+      box-shadow: 0 0 0 4px #6366f133;
+    }
+
+    input[type="range"].ret-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #22d3ee;
+      cursor: pointer;
+      border: 2px solid #0f1117;
+      box-shadow: 0 0 0 2px #22d3ee33;
+      transition: box-shadow 0.15s;
+    }
+    input[type="range"].ret-slider::-webkit-slider-thumb:hover {
+      box-shadow: 0 0 0 4px #22d3ee33;
+    }
+
+    input[type="range"].neutral-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #8b5cf6;
+      cursor: pointer;
+      border: 2px solid #0f1117;
+      box-shadow: 0 0 0 2px #8b5cf633;
+      transition: box-shadow 0.15s;
+    }
+    input[type="range"].neutral-slider::-webkit-slider-thumb:hover {
+      box-shadow: 0 0 0 4px #8b5cf633;
+    }
+
+    /* ── CHART AREA ── */
+    .chart-area {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.5vw, 16px);
+      min-width: 0;
+    }
+
+    .chart-wrap {
+      background: #1e2130;
+      border: 1px solid #2d3250;
+      border-radius: clamp(8px, 1vw, 12px);
+      padding: clamp(12px, 1.8vw, 20px);
+      flex: 1;
+      position: relative;
+      min-width: 0;
+    }
+
+    canvas { width: 100% !important; }
+
+    /* ── SUMMARY CARDS ── */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: clamp(8px, 1.2vw, 12px);
+    }
+
+    .card {
+      background: #1e2130;
+      border: 1px solid #2d3250;
+      border-radius: clamp(7px, 0.9vw, 10px);
+      padding: clamp(10px, 1.4vw, 14px) clamp(12px, 1.6vw, 16px);
+    }
+
+    .card-label {
+      font-size: clamp(0.6rem, 0.9vw, 0.68rem);
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 6px;
+    }
+
+    .card-value {
+      font-size: clamp(0.95rem, 1.6vw, 1.2rem);
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .card-value.good { color: #34d399; }
+    .card-value.warn { color: #fbbf24; }
+    .card-value.bad  { color: #f87171; }
+    .card-value.bridge { color: #a5b4fc; }
+    .card-value.ret    { color: #67e8f9; }
+
+    .card-sub {
+      font-size: clamp(0.6rem, 0.9vw, 0.68rem);
+      color: #64748b;
+      margin-top: 3px;
+    }
+
+    /* ── LEGEND / TOGGLES ── */
+    .toggles {
+      display: flex;
+      gap: clamp(5px, 0.8vw, 8px);
+      flex-wrap: wrap;
+      margin-bottom: clamp(10px, 1.5vw, 14px);
+    }
+
+    .toggle-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: clamp(0.62rem, 0.9vw, 0.72rem);
+      padding: 4px clamp(7px, 1vw, 10px);
+      border-radius: 20px;
+      border: 1px solid transparent;
+      background: #0f1117;
+      color: #64748b;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .toggle-btn .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .toggle-btn.active {
+      color: #e2e8f0;
+      border-color: currentColor;
+    }
+
+    /* ── Sync row ── */
+    .sync-row {
+      margin: 10px 0 4px;
+      padding: 7px 10px;
+      background: #13162299;
+      border: 1px solid #2d3250;
+      border-radius: 7px;
+    }
+
+    .sync-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: clamp(0.68rem, 1vw, 0.76rem);
+      color: #94a3b8;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sync-label input[type="checkbox"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border: 1px solid #4a5580;
+      border-radius: 3px;
+      background: #0f1117;
+      cursor: pointer;
+      flex-shrink: 0;
+      position: relative;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .sync-label input[type="checkbox"]:checked {
+      background: #6366f1;
+      border-color: #6366f1;
+    }
+
+    .sync-label input[type="checkbox"]:checked::after {
+      content: '';
+      position: absolute;
+      left: 3px; top: 1px;
+      width: 5px; height: 8px;
+      border: 2px solid #fff;
+      border-top: none;
+      border-left: none;
+      transform: rotate(40deg);
+    }
+
+    .sync-icon {
+      font-size: 0.85rem;
+      color: #6366f1;
+    }
+
+    /* Dim retirement stop slider when synced */
+    .field.synced label { color: #64748b; }
+    .field.synced label span.val { opacity: 0.6; }
+
+    @media (max-width: 820px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .panel {
+        max-height: none;
+        overflow-y: visible;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .cards { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<h1>Retirement Planner</h1>
+<p class="subtitle">Model your bridge and retirement accounts over time — drag sliders to update the chart instantly.</p>
+
+<div class="layout">
+
+  <!-- ── INPUT PANEL ── -->
+  <div class="panel">
+    <div class="panel-title">Your Numbers</div>
+
+    <!-- Personal -->
+    <div class="section-label">Personal</div>
+
+    <div class="field">
+      <label>Current Age <span class="val val-neutral" id="v-age"></span></label>
+      <input type="range" class="neutral-slider" id="currentAge" min="18" max="70" value="35" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Retirement Age <span class="val val-neutral" id="v-ret"></span></label>
+      <input type="range" class="neutral-slider" id="retirementAge" min="45" max="80" value="60" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Life Expectancy <span class="val val-neutral" id="v-life"></span></label>
+      <input type="range" class="neutral-slider" id="lifeExpectancy" min="65" max="100" value="90" oninput="update()">
+    </div>
+
+    <!-- Bridge Account -->
+    <div class="section-label">
+      Bridge Account
+      <span class="tag tag-bridge">Taxable / Brokerage</span>
+    </div>
+
+    <div class="field">
+      <label>Current Balance <span class="val val-bridge" id="v-bridge-bal"></span></label>
+      <input type="range" class="bridge-slider" id="bridgeBalance" min="0" max="1000000" step="5000" value="100000" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Monthly Contribution <span class="val val-bridge" id="v-bridge-contrib"></span></label>
+      <input type="range" class="bridge-slider" id="bridgeContrib" min="0" max="20000" step="50" value="6000" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Return Rate <span class="val val-bridge" id="v-bridge-return"></span></label>
+      <input type="range" class="bridge-slider" id="bridgeReturn" min="1" max="15" step="0.25" value="6" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Stop Contributing at Age <span class="val val-bridge" id="v-bridge-stop"></span></label>
+      <input type="range" class="bridge-slider" id="bridgeStopAge" min="18" max="80" value="45" oninput="onBridgeStopChange()">
+    </div>
+    <div class="field">
+      <label>Start Drawing at Age <span class="val val-bridge" id="v-bridge-draw"></span></label>
+      <input type="range" class="bridge-slider" id="bridgeDrawAge" min="40" max="80" value="45" oninput="update()">
+    </div>
+
+    <!-- Sync toggle -->
+    <div class="sync-row">
+      <label class="sync-label">
+        <input type="checkbox" id="syncStopAge" checked onchange="onSyncChange()">
+        <span class="sync-icon">⇄</span>
+        Sync stop contribution ages
+      </label>
+    </div>
+
+    <!-- Retirement Account -->
+    <div class="section-label">
+      Retirement Account
+      <span class="tag tag-ret">401k / IRA</span>
+      <span class="tag tag-lock">🔒 59.5</span>
+    </div>
+
+    <div class="field">
+      <label>Current Balance <span class="val val-ret" id="v-ret-bal"></span></label>
+      <input type="range" class="ret-slider" id="retBalance" min="0" max="2000000" step="5000" value="750000" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Monthly Contribution <span class="val val-ret" id="v-ret-contrib"></span></label>
+      <input type="range" class="ret-slider" id="retContrib" min="0" max="20000" step="50" value="2000" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Return Rate (pre-59.5) <span class="val val-ret" id="v-ret-pre"></span></label>
+      <input type="range" class="ret-slider" id="retPreReturn" min="1" max="15" step="0.25" value="7" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Return Rate (post-59.5) <span class="val val-ret" id="v-ret-post"></span></label>
+      <input type="range" class="ret-slider" id="retPostReturn" min="1" max="12" step="0.25" value="4.5" oninput="update()">
+    </div>
+    <div class="field" id="ret-stop-field">
+      <label>Stop Contributing at Age <span class="val val-ret" id="v-ret-stop"></span></label>
+      <input type="range" class="ret-slider" id="retStopAge" min="18" max="80" value="45" oninput="onRetStopChange()">
+    </div>
+
+    <!-- Spending & Income -->
+    <div class="section-label">Spending &amp; Income</div>
+
+    <div class="field">
+      <label>Monthly Spending (today's $) <span class="val val-neutral" id="v-spend"></span></label>
+      <input type="range" class="neutral-slider" id="monthlySpend" min="500" max="20000" step="100" value="9000" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Other Monthly Income (SS, pension…) <span class="val val-neutral" id="v-income"></span></label>
+      <input type="range" class="neutral-slider" id="otherIncome" min="0" max="10000" step="100" value="2500" oninput="update()">
+    </div>
+    <div class="field">
+      <label>Inflation Rate <span class="val val-neutral" id="v-inflation"></span></label>
+      <input type="range" class="neutral-slider" id="inflationRate" min="0" max="8" step="0.25" value="3" oninput="update()">
+    </div>
+  </div>
+
+  <!-- ── CHART + CARDS ── -->
+  <div class="chart-area">
+
+    <!-- Summary Cards -->
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">Bridge Account Peak</div>
+        <div class="card-value bridge" id="c-bridge-peak">—</div>
+        <div class="card-sub" id="c-bridge-peak-sub">—</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Bridge Depleted / Remaining</div>
+        <div class="card-value" id="c-bridge-end">—</div>
+        <div class="card-sub" id="c-bridge-end-sub">—</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Retirement Account Peak</div>
+        <div class="card-value ret" id="c-ret-peak">—</div>
+        <div class="card-sub" id="c-ret-peak-sub">—</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Retirement Remaining</div>
+        <div class="card-value" id="c-ret-end">—</div>
+        <div class="card-sub" id="c-ret-end-sub">—</div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="chart-wrap">
+      <div class="toggles">
+        <button class="toggle-btn active" style="color:#6366f1; border-color:#6366f1;" onclick="toggleLine(0,this)">
+          <span class="dot" style="background:#6366f1"></span>Bridge Balance
+        </button>
+        <button class="toggle-btn active" style="color:#22d3ee; border-color:#22d3ee;" onclick="toggleLine(1,this)">
+          <span class="dot" style="background:#22d3ee"></span>Retirement Balance
+        </button>
+        <button class="toggle-btn active" style="color:#f8fafc; border-color:#475569;" onclick="toggleLine(2,this)">
+          <span class="dot" style="background:#f8fafc"></span>Total Portfolio
+        </button>
+        <button class="toggle-btn" style="color:#34d399;" onclick="toggleLine(3,this)">
+          <span class="dot" style="background:#34d399"></span>Real Total (inflation-adj)
+        </button>
+        <button class="toggle-btn" style="color:#fbbf24;" onclick="toggleLine(4,this)">
+          <span class="dot" style="background:#fbbf24"></span>Annual Contributions
+        </button>
+        <button class="toggle-btn" style="color:#f97316;" onclick="toggleLine(5,this)">
+          <span class="dot" style="background:#f97316"></span>Bridge Withdrawals
+        </button>
+        <button class="toggle-btn" style="color:#e879f9;" onclick="toggleLine(6,this)">
+          <span class="dot" style="background:#e879f9"></span>Retirement Withdrawals
+        </button>
+      </div>
+      <canvas id="chart"></canvas>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // ── Formatters ──
+  const fmt = (n) =>
+    n >= 1e6  ? '$' + (n / 1e6).toFixed(2) + 'M' :
+    n >= 1e3  ? '$' + Math.round(n / 1e3) + 'K' :
+                '$' + Math.round(n);
+
+  const fmtFull = (n) => '$' + Math.round(n).toLocaleString();
+
+  // ── Slider display map ──
+  const sliderFmt = {
+    currentAge:    (v) => v + ' yrs',
+    retirementAge: (v) => v + ' yrs',
+    lifeExpectancy:(v) => v + ' yrs',
+    bridgeBalance: (v) => fmt(+v),
+    bridgeContrib: (v) => fmt(+v) + '/mo',
+    bridgeReturn:  (v) => v + '%',
+    bridgeStopAge: (v) => 'Age ' + v,
+    bridgeDrawAge: (v) => 'Age ' + v,
+    retBalance:    (v) => fmt(+v),
+    retContrib:    (v) => fmt(+v) + '/mo',
+    retPreReturn:  (v) => v + '%',
+    retPostReturn: (v) => v + '%',
+    retStopAge:    (v) => 'Age ' + v,
+    monthlySpend:  (v) => fmt(+v) + '/mo',
+    otherIncome:   (v) => fmt(+v) + '/mo',
+    inflationRate: (v) => v + '%',
+  };
+
+  const valElMap = {
+    currentAge:    'v-age',
+    retirementAge: 'v-ret',
+    lifeExpectancy:'v-life',
+    bridgeBalance: 'v-bridge-bal',
+    bridgeContrib: 'v-bridge-contrib',
+    bridgeReturn:  'v-bridge-return',
+    bridgeStopAge: 'v-bridge-stop',
+    bridgeDrawAge: 'v-bridge-draw',
+    retBalance:    'v-ret-bal',
+    retContrib:    'v-ret-contrib',
+    retPreReturn:  'v-ret-pre',
+    retPostReturn: 'v-ret-post',
+    retStopAge:    'v-ret-stop',
+    monthlySpend:  'v-spend',
+    otherIncome:   'v-income',
+    inflationRate: 'v-inflation',
+  };
+
+  // ── Chart setup ──
+  const ctx = document.getElementById('chart').getContext('2d');
+
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        // 0 Bridge Balance
+        {
+          label: 'Bridge Balance',
+          data: [],
+          borderColor: '#6366f1',
+          backgroundColor: '#6366f112',
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.35,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+        },
+        // 1 Retirement Balance
+        {
+          label: 'Retirement Balance',
+          data: [],
+          borderColor: '#22d3ee',
+          backgroundColor: '#22d3ee0a',
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.35,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+        },
+        // 2 Total Portfolio
+        {
+          label: 'Total Portfolio',
+          data: [],
+          borderColor: '#f1f5f9',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          fill: false,
+          tension: 0.35,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+        },
+        // 3 Real Total
+        {
+          label: 'Real Total (inflation-adj)',
+          data: [],
+          borderColor: '#34d399',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          borderDash: [7, 4],
+          fill: false,
+          tension: 0.35,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          hidden: true,
+        },
+        // 4 Annual Contributions
+        {
+          label: 'Annual Contributions',
+          data: [],
+          borderColor: '#fbbf24',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          fill: false,
+          tension: 0.3,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          hidden: true,
+        },
+        // 5 Bridge Withdrawals
+        {
+          label: 'Bridge Withdrawals',
+          data: [],
+          borderColor: '#f97316',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          borderDash: [4, 3],
+          fill: false,
+          tension: 0.3,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          hidden: true,
+        },
+        // 6 Retirement Withdrawals
+        {
+          label: 'Retirement Withdrawals',
+          data: [],
+          borderColor: '#e879f9',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          borderDash: [4, 3],
+          fill: false,
+          tension: 0.3,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          hidden: true,
+        },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      aspectRatio: 2.1,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e2130',
+          borderColor: '#2d3250',
+          borderWidth: 1,
+          titleColor: '#94a3b8',
+          bodyColor: '#e2e8f0',
+          padding: 12,
+          callbacks: {
+            title: (items) => 'Age ' + items[0].label,
+            label: (item) => {
+              const v = item.raw;
+              if (v === null || v === undefined) return null;
+              return ' ' + item.dataset.label + ': ' + fmtFull(v);
+            }
+          }
+        },
+      },
+      scales: {
+        x: {
+          grid: { color: '#2d325044' },
+          ticks: { color: '#64748b', font: { size: 11 }, maxTicksLimit: 15 },
+        },
+        y: {
+          grid: { color: '#2d325044' },
+          ticks: {
+            color: '#64748b',
+            font: { size: 11 },
+            callback: (v) => fmt(v),
+          },
+          beginAtZero: true,
+        }
+      }
+    }
+  });
+
+  // ── Reference Lines Plugin ──
+  const refLinesPlugin = {
+    id: 'refLines',
+    afterDraw(chart) {
+      const { ctx, scales, data } = chart;
+      const labels = data.labels;
+      const retAge     = +document.getElementById('retirementAge').value;
+      const bridgeDraw = +document.getElementById('bridgeDrawAge').value;
+
+      // Helper: draw a vertical reference line
+      function drawLine(age, color, label, dashPattern, labelOffset) {
+        const idx = labels.indexOf(age.toString());
+        if (idx < 0) return;
+        const x = scales.x.getPixelForValue(idx);
+        ctx.save();
+        ctx.setLineDash(dashPattern || []);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, scales.y.top);
+        ctx.lineTo(x, scales.y.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.font = '10px -apple-system, sans-serif';
+        ctx.fillText(label, x + (labelOffset || 5), scales.y.top + 14);
+        ctx.restore();
+      }
+
+      // 59.5 line — interpolated between age 59 and 60
+      function draw595Line() {
+        const idx59 = labels.indexOf('59');
+        const idx60 = labels.indexOf('60');
+        if (idx59 < 0 || idx60 < 0) return;
+        const x59 = scales.x.getPixelForValue(idx59);
+        const x60 = scales.x.getPixelForValue(idx60);
+        const x595 = x59 + (x60 - x59) * 0.5;
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#22d3ee88';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x595, scales.y.top);
+        ctx.lineTo(x595, scales.y.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#22d3eeaa';
+        ctx.font = '10px -apple-system, sans-serif';
+        ctx.fillText('🔓 59.5', x595 + 4, scales.y.top + 14);
+        ctx.restore();
+      }
+
+      // Bridge draw age line (indigo)
+      if (bridgeDraw !== retAge) {
+        drawLine(bridgeDraw, '#6366f188', 'Bridge draw', [5, 4]);
+      }
+
+      // Retirement age line (white/slate)
+      drawLine(retAge, '#94a3b888', 'Retire', [6, 4]);
+
+      // 59.5 unlock
+      draw595Line();
+    }
+  };
+  Chart.register(refLinesPlugin);
+
+  function toggleLine(idx, btn) {
+    const ds = chart.data.datasets[idx];
+    ds.hidden = !ds.hidden;
+    btn.classList.toggle('active');
+    chart.update();
+  }
+
+  // ── Main calculation ──
+  function update() {
+    // Read inputs
+    const curAge      = +document.getElementById('currentAge').value;
+    const retAge      = +document.getElementById('retirementAge').value;
+    const lifeAge     = +document.getElementById('lifeExpectancy').value;
+    const bridgeBal0  = +document.getElementById('bridgeBalance').value;
+    const bridgeC     = +document.getElementById('bridgeContrib').value;
+    const bridgeRet   = +document.getElementById('bridgeReturn').value / 100;
+    const bridgeStop  = +document.getElementById('bridgeStopAge').value;
+    const bridgeDraw  = +document.getElementById('bridgeDrawAge').value;
+    const retBal0     = +document.getElementById('retBalance').value;
+    const retC        = +document.getElementById('retContrib').value;
+    const retPre      = +document.getElementById('retPreReturn').value / 100;
+    const retPost     = +document.getElementById('retPostReturn').value / 100;
+    const retStop     = +document.getElementById('retStopAge').value;
+    const spend       = +document.getElementById('monthlySpend').value;
+    const otherInc    = +document.getElementById('otherIncome').value;
+    const infl        = +document.getElementById('inflationRate').value / 100;
+
+    // Update slider labels
+    for (const [id, fn] of Object.entries(sliderFmt)) {
+      const el = document.getElementById(valElMap[id]);
+      if (el) el.textContent = fn(document.getElementById(id).value);
+    }
+
+    const maxAge = Math.max(retAge + 1, lifeAge);
+    const labels = [];
+    const bridgeBalances = [];
+    const retBalances = [];
+    const totalBalances = [];
+    const realTotals = [];
+    const annContribs = [];
+    const annBridgeWithdrawals = [];
+    const annRetWithdrawals = [];
+
+    let bridgeBal = bridgeBal0;
+    let retBal    = retBal0;
+    let bridgePeak = bridgeBal0, bridgePeakAge = curAge;
+    let retPeak    = retBal0,    retPeakAge    = curAge;
+    let bridgeDepleted = null;
+
+    for (let age = curAge; age <= maxAge; age++) {
+      labels.push(age.toString());
+
+      const yearsSoFar = age - curAge;
+      const inflFactor = Math.pow(1 + infl, yearsSoFar);
+
+      // Inflation-adjusted monthly figures at this point in time
+      const currentSpend    = spend * inflFactor;
+      const currentOtherInc = otherInc * inflFactor;
+      const spendingStartAge = Math.min(bridgeDraw, retAge);
+      const netNeed = (age >= spendingStartAge) ? Math.max(0, currentSpend - currentOtherInc) : 0;
+
+      // Is this account available for withdrawal?
+      const bridgeOpen = age >= bridgeDraw;
+      const retOpen    = age >= 59.5;
+
+      let annC = 0, annBW = 0, annRW = 0;
+
+      // Monthly loop
+      for (let m = 0; m < 12; m++) {
+        // Growth
+        bridgeBal += bridgeBal * (bridgeRet / 12);
+        retBal    += retBal * ((age < 59.5 ? retPre : retPost) / 12);
+
+        // Contributions stop at each account's own stop age
+        if (age < bridgeStop) {
+          bridgeBal += bridgeC;
+          annC      += bridgeC;
+        }
+        if (age < retStop) {
+          retBal += retC;
+          annC   += retC;
+        }
+
+        // Withdrawals — netNeed is already monthly, applied once per loop iteration
+        if (netNeed > 0) {
+          let need = netNeed;
+
+          // Draw from bridge first if available
+          if (bridgeOpen && bridgeBal > 0) {
+            const draw = Math.min(need, bridgeBal);
+            bridgeBal -= draw;
+            annBW     += draw;
+            need      -= draw;
+          }
+
+          // Draw from retirement if available and still short
+          if (retOpen && need > 0 && retBal > 0) {
+            const draw = Math.min(need, retBal);
+            retBal -= draw;
+            annRW  += draw;
+          }
+        }
+
+        bridgeBal = Math.max(0, bridgeBal);
+        retBal    = Math.max(0, retBal);
+      }
+
+      // Peaks
+      if (bridgeBal > bridgePeak) { bridgePeak = bridgeBal; bridgePeakAge = age; }
+      if (retBal    > retPeak)    { retPeak    = retBal;    retPeakAge    = age; }
+
+      // Depletion check (bridge only — retirement depletion shown by balance)
+      if (bridgeBal <= 0 && bridgeDepleted === null && age >= bridgeDraw) {
+        bridgeDepleted = age;
+      }
+
+      const total = bridgeBal + retBal;
+      bridgeBalances.push(bridgeBal);
+      retBalances.push(retBal);
+      totalBalances.push(total);
+      realTotals.push(total / inflFactor);
+      annContribs.push(annC > 0 ? annC : null);
+      annBridgeWithdrawals.push(annBW > 0 ? annBW : null);
+      annRetWithdrawals.push(annRW > 0 ? annRW : null);
+    }
+
+    // Update chart
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = bridgeBalances;
+    chart.data.datasets[1].data = retBalances;
+    chart.data.datasets[2].data = totalBalances;
+    chart.data.datasets[3].data = realTotals;
+    chart.data.datasets[4].data = annContribs;
+    chart.data.datasets[5].data = annBridgeWithdrawals;
+    chart.data.datasets[6].data = annRetWithdrawals;
+    chart.update('none');
+
+    // ── Summary cards ──
+
+    // Bridge peak
+    document.getElementById('c-bridge-peak').textContent = fmt(bridgePeak);
+    document.getElementById('c-bridge-peak-sub').textContent = 'at age ' + bridgePeakAge;
+
+    // Bridge end state
+    const bridgeEndBal = bridgeBalances[bridgeBalances.length - 1];
+    const bridgeEndEl  = document.getElementById('c-bridge-end');
+    const bridgeEndSub = document.getElementById('c-bridge-end-sub');
+    if (bridgeDepleted) {
+      bridgeEndEl.textContent = 'Age ' + bridgeDepleted;
+      bridgeEndEl.className   = bridgeDepleted <= retAge ? 'card-value bad' : 'card-value warn';
+      bridgeEndSub.textContent = bridgeDepleted <= maxAge ? 'depleted' : 'after life expect.';
+    } else {
+      bridgeEndEl.textContent = fmt(bridgeEndBal);
+      bridgeEndEl.className   = 'card-value bridge';
+      bridgeEndSub.textContent = 'remaining at age ' + maxAge;
+    }
+
+    // Retirement peak
+    document.getElementById('c-ret-peak').textContent = fmt(retPeak);
+    document.getElementById('c-ret-peak-sub').textContent = 'at age ' + retPeakAge;
+
+    // Retirement end balance
+    const retEndBal = retBalances[retBalances.length - 1];
+    const retEndEl  = document.getElementById('c-ret-end');
+    const retEndSub = document.getElementById('c-ret-end-sub');
+    if (retEndBal <= 0) {
+      // Find depletion age
+      let depAge = null;
+      for (let i = 0; i < retBalances.length; i++) {
+        if (retBalances[i] <= 0) { depAge = +labels[i]; break; }
+      }
+      retEndEl.textContent = depAge ? 'Age ' + depAge : 'Depleted';
+      retEndEl.className   = 'card-value bad';
+      retEndSub.textContent = 'account depleted';
+    } else {
+      retEndEl.textContent = fmt(retEndBal);
+      retEndEl.className   = retEndBal > retBal0 ? 'card-value good' : 'card-value ret';
+      retEndSub.textContent = 'remaining at age ' + maxAge;
+    }
+  }
+
+  // ── Stop-age sync helpers ──
+  function applySyncState() {
+    const synced = document.getElementById('syncStopAge').checked;
+    const retField = document.getElementById('ret-stop-field');
+    const retSlider = document.getElementById('retStopAge');
+    retField.classList.toggle('synced', synced);
+    retSlider.disabled = synced;
+  }
+
+  function onBridgeStopChange() {
+    if (document.getElementById('syncStopAge').checked) {
+      document.getElementById('retStopAge').value =
+        document.getElementById('bridgeStopAge').value;
+    }
+    update();
+  }
+
+  function onRetStopChange() {
+    if (document.getElementById('syncStopAge').checked) {
+      document.getElementById('bridgeStopAge').value =
+        document.getElementById('retStopAge').value;
+    }
+    update();
+  }
+
+  function onSyncChange() {
+    applySyncState();
+    if (document.getElementById('syncStopAge').checked) {
+      // Snap retirement to bridge when sync is first turned on
+      document.getElementById('retStopAge').value =
+        document.getElementById('bridgeStopAge').value;
+    }
+    update();
+  }
+
+  applySyncState(); // apply on load (checkbox is checked by default)
+
+  update();
+
+  // ── Double-click to edit value labels ──
+  // Build reverse map: spanId → sliderId
+  const spanToSlider = {};
+  for (const [sliderId, spanId] of Object.entries(valElMap)) {
+    spanToSlider[spanId] = sliderId;
+  }
+
+  for (const [spanId, sliderId] of Object.entries(spanToSlider)) {
+    const span = document.getElementById(spanId);
+    if (!span) continue;
+
+    span.title = 'Double-click to type a value';
+
+    span.addEventListener('dblclick', () => {
+      const slider = document.getElementById(sliderId);
+      if (!slider) return;
+
+      const min  = parseFloat(slider.min);
+      const max  = parseFloat(slider.max);
+      const step = parseFloat(slider.step) || 1;
+
+      const input = document.createElement('input');
+      input.type      = 'number';
+      input.value     = slider.value;
+      input.min       = min;
+      input.max       = max;
+      input.step      = step;
+      input.className = 'val-input';
+      // Match the span's accent colour
+      input.style.color = getComputedStyle(span).color;
+      input.style.borderColor = getComputedStyle(span).color;
+
+      span.textContent = '';
+      span.appendChild(input);
+      input.focus();
+      input.select();
+
+      function commit() {
+        let val = parseFloat(input.value);
+        if (isNaN(val)) val = parseFloat(slider.value);
+        val = Math.min(max, Math.max(min, val));
+        val = Math.round(val / step) * step;
+        // Clamp floating-point drift from step rounding
+        val = parseFloat(val.toFixed(10));
+        slider.value = val;
+        if (span.contains(input)) span.removeChild(input);
+        update();
+      }
+
+      function cancel() {
+        if (span.contains(input)) span.removeChild(input);
+        update();
+      }
+
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter')  { e.preventDefault(); input.blur(); }
+        if (e.key === 'Escape') { e.preventDefault(); input.removeEventListener('blur', commit); cancel(); }
+      });
+    });
+  }
+
+  // ── Fluid resize: adjust chart aspect ratio based on container width ──
+  const chartWrap = document.querySelector('.chart-wrap');
+  const resizeObserver = new ResizeObserver((entries) => {
+    const w = entries[0].contentRect.width;
+    chart.options.aspectRatio = w < 400 ? 1.2 : w < 600 ? 1.6 : 2.1;
+    chart.resize();
+  });
+  resizeObserver.observe(chartWrap);
+</script>
+</body>
+</html>
+ 
